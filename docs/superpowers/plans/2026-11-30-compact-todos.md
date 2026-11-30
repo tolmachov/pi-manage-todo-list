@@ -39,7 +39,10 @@
 
 ### Task 3: Publish and connect
 **Files:** `README.md`, `CHANGELOG.md`, package repository metadata; local Pi settings.
-- [ ] Document fork behavior, keyboard controls and Pi version requirement; review raw diff.
-- [ ] Commit and push verified changes to user-requested fork (publication explicitly requested).
-- [ ] Replace only upstream package with fork source in Pi settings and install it. Verify original source is absent and fork checkout has the published commit.
-- [ ] Report local checks separately from live acceptance; request `/reload` for the active session.
+- [x] Document fork behavior, keyboard controls and Pi version requirement; review raw diff.
+- [x] Commit and push verified changes to user-requested fork (publication explicitly requested).
+- [x] Replace only upstream package with fork source in Pi settings and install it. Verified original source is absent and installed fork loads one /todos command in real Pi.
+- [x] Local validation: 52 tests, lint, typecheck, build, real Pi loader smoke; runtime npm audit has no findings. Active-session visual acceptance still requires user `/reload`.
+
+## Final review
+Self-review of source/diff and native fullscreen tests completed; no independent reviewer was dispatched. The existing CI workflow did not run the test suite; add `npm test` before build so the new behavioral coverage also runs on CI.
