@@ -7,12 +7,13 @@
  */
 
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { type Component, KeybindingsManager, TUI_KEYBINDINGS } from "@earendil-works/pi-tui";
 import type { TodoItem } from "../src/types.js";
 
 export type WidgetFactory = (
   tui: unknown,
   theme: unknown
-) => { render: () => string[]; invalidate: () => void };
+) => Component;
 
 /** A theme stub. `fg`/`bold` are identity (so content assertions stay clean);
  *  `strikethrough` wraps with `~…~` so completed-item styling is observable. */
@@ -51,6 +52,7 @@ export interface MockContext {
   ctx: ExtensionContext;
   widgets: Map<string, WidgetFactory | undefined>;
   notifications: Array<{ message: string; level: string }>;
+  overlays: Array<{ component: Component; options: any; close: () => void }>;
 }
 
 /** Build a fake ExtensionContext backed by an optional session branch. */
@@ -58,8 +60,21 @@ export function createMockContext(branch: unknown[] = []): MockContext {
   const widgets = new Map<string, WidgetFactory | undefined>();
   const notifications: Array<{ message: string; level: string }> = [];
 
+  const overlays: MockContext["overlays"] = [];
   const ctx = {
+    mode: "tui",
+    cwd: "/tmp",
+    isProjectTrusted: () => false,
     ui: {
+      async custom(factory: any, options: any) {
+        return new Promise<void>((resolve) => {
+          const component = factory(
+            { requestRender() {}, terminal: { rows: 40, columns: 100 } },
+            createTheme(), new KeybindingsManager(TUI_KEYBINDINGS), () => resolve(),
+          );
+          overlays.push({ component, options, close: resolve });
+        });
+      },
       setWidget(id: string, factory: WidgetFactory | undefined) {
         if (factory === undefined) widgets.delete(id);
         else widgets.set(id, factory);
@@ -73,7 +88,7 @@ export function createMockContext(branch: unknown[] = []): MockContext {
     },
   };
 
-  return { ctx: ctx as unknown as ExtensionContext, widgets, notifications };
+  return { ctx: ctx as unknown as ExtensionContext, widgets, notifications, overlays };
 }
 
 type EventHandler = (event: unknown, ctx: ExtensionContext) => unknown | Promise<unknown>;
@@ -98,6 +113,7 @@ export function createMockPi(): MockPi {
   const commands = new Map<string, any>();
 
   const pi = {
+    events: { emit() {}, on() {} },
     on(event: string, handler: EventHandler) {
       const arr = handlers.get(event) ?? [];
       arr.push(handler);
@@ -129,7 +145,7 @@ export function createMockPi(): MockPi {
 export function renderWidget(widgets: Map<string, WidgetFactory | undefined>): string[] | undefined {
   const factory = widgets.get("todo-list");
   if (!factory) return undefined;
-  return factory({}, createTheme()).render();
+  return [...factory({}, createTheme()).render(100)];
 }
 
 /** Extract the text payload from a tool result's first content block. */

@@ -7,7 +7,7 @@
  * side effects: tool results, the widget above the editor, and notifications.
  */
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import createExtension from "../src/index.js";
 import {
   createMockContext,
@@ -107,8 +107,8 @@ describe("progress tracking and widget styling", () => {
 
     const widget = (renderWidget(s.widgets) as string[]).join("\n");
     expect(widget).toContain("1/3 completed");
-    // Completed item is struck through (theme.strikethrough wraps with ~…~).
-    expect(widget).toContain("~Task 1~");
+    // Completed tasks remain in state, not in the persistent widget.
+    expect(widget).not.toContain("Task 1");
     // In-progress / not-started titles are shown verbatim.
     expect(widget).toContain("Task 2");
     expect(widget).toContain("Task 3");
@@ -230,15 +230,74 @@ describe("/todos command", () => {
     expect(s.notifications.at(-1)?.message).toMatch(/cleared/i);
   });
 
-  it("reports stats when todos exist", async () => {
+  it("opens a bounded full-list overlay when todos exist", async () => {
     const s = setup();
     await s.fire("turn_start", s.ctx);
     await write(s, todos(["completed", "completed", "not-started"]));
 
-    await s.command("todos").handler("", s.ctx);
-
-    expect(s.notifications.at(-1)?.message).toContain("2/3");
+    const pending = s.command("todos").handler("", s.ctx);
+    expect(s.overlays).toHaveLength(1);
+    expect(s.overlays[0].options).toMatchObject({ overlay: true, overlayOptions: { maxHeight: "80%" } });
+    const text = s.overlays[0].component.render(100).join("\n");
+    expect(text).toContain("2/3 completed");
+    expect(text).toContain("~✓ 1. Task 1~");
+    expect(text).toContain("Task 3");
+    expect(text).toContain("Do the work for task 1");
+    s.overlays[0].component.handleInput?.("\u001b");
+    await pending;
     expect(renderWidget(s.widgets)).toBeDefined();
+  });
+
+  it("prevents duplicate overlays and allows reopening after close", async () => {
+    const s = setup();
+    await s.fire("turn_start", s.ctx);
+    await write(s, todos(["completed", "not-started"]));
+    const pending = s.command("todos").handler("", s.ctx);
+    await s.command("todos").handler("", s.ctx);
+    expect(s.overlays).toHaveLength(1);
+    s.overlays[0].close();
+    await pending;
+    const next = s.command("todos").handler("", s.ctx);
+    expect(s.overlays).toHaveLength(2);
+    s.overlays[1].close();
+    await next;
+  });
+
+  it("opens the same overlay through the widget button", async () => {
+    const s = setup();
+    await s.fire("turn_start", s.ctx);
+    await write(s, todos(["completed", "not-started"]));
+    const widget = s.widgets.get("todo-list")!({}, recordingTheme().theme);
+    const lines = widget.render(100);
+    widget.handleMouse?.({ type: "click", button: "left", x: 3, y: lines.length - 1,
+      screenX: 3, screenY: 3, width: 100, height: lines.length, shift: false, alt: false, ctrl: false });
+    expect(s.overlays).toHaveLength(1);
+    s.overlays[0].close();
+  });
+
+  it("reports an overlay failure and allows another attempt", async () => {
+    const s = setup();
+    await s.fire("turn_start", s.ctx);
+    await write(s, todos(["not-started"]));
+    const original = s.ctx.ui.custom;
+    s.ctx.ui.custom = vi.fn().mockRejectedValue(new Error("renderer unavailable"));
+    await s.command("todos").handler("", s.ctx);
+    expect(s.notifications.at(-1)).toMatchObject({ level: "error", message: expect.stringContaining("renderer unavailable") });
+    s.ctx.ui.custom = original;
+    const pending = s.command("todos").handler("", s.ctx);
+    expect(s.overlays).toHaveLength(1);
+    s.overlays[0].close();
+    await pending;
+  });
+
+  it("does not attempt a terminal overlay in RPC mode", async () => {
+    const s = setup();
+    await s.fire("turn_start", s.ctx);
+    await write(s, todos(["not-started"]));
+    Object.assign(s.ctx, { mode: "rpc" });
+    await s.command("todos").handler("", s.ctx);
+    expect(s.overlays).toHaveLength(0);
+    expect(s.notifications.at(-1)?.message).toContain("interactive terminal");
   });
 
   it("notifies when there are no todos", async () => {
@@ -261,7 +320,7 @@ describe("session persistence / reconstruction", () => {
     // Widget reflects the reconstructed list...
     const widget = (renderWidget(s.widgets) as string[]).join("\n");
     expect(widget).toContain("1/3 completed");
-    expect(widget).toContain("~Task 1~");
+    expect(widget).not.toContain("Task 1");
 
     // ...and a read returns it without any new write.
     const parsed = JSON.parse(textOf(await read(s)));

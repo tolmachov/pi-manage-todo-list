@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-11-30 (tolmachov fork)
+
+### Added
+- Configurable unfinished-task preview limit in `/extension-settings`, defaulting to 10 task rows.
+- Clickable full-list button and a bounded overlay with all tasks and descriptions; keyboard and mouse-wheel scrolling, Escape/Close dismissal.
+- Regression coverage for filtering, settings, clicks, resize, live state/theme changes and native fullscreen focus restoration.
+
+### Changed
+- Completed tasks no longer occupy persistent widget rows; their count remains visible.
+- `/todos` opens the full-list overlay instead of only reporting stats.
+- Require Pi 1.7.x native mouse/scroll APIs; use the host-provided `typebox` schema import and the shared extension-settings package.
+
 ## [0.4.0] - 2026-05-31
 
 ### Changed

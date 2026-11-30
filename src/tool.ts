@@ -6,7 +6,6 @@
  * - write: Replace the entire todo list (complete replacement, not partial)
  */
 
-import { type Static, StringEnum, Type } from "@earendil-works/pi-ai";
 import type {
   AgentToolResult,
   AgentToolUpdateCallback,
@@ -15,6 +14,7 @@ import type {
   ToolRenderResultOptions,
 } from "@earendil-works/pi-coding-agent";
 import { Text } from "@earendil-works/pi-tui";
+import { type Static, Type } from "typebox";
 import type { TodoStateManager } from "./state-manager.js";
 import type { TodoDetails } from "./types.js";
 import { STATUS_ICONS } from "./ui/todo-widget.js";
@@ -27,13 +27,13 @@ const TodoItemSchema = Type.Object({
   description: Type.String({
     description: "Detailed context, requirements, or implementation notes. Include file paths, specific methods, or acceptance criteria.",
   }),
-  status: StringEnum(["not-started", "in-progress", "completed"] as const, {
+  status: Type.Union([Type.Literal("not-started"), Type.Literal("in-progress"), Type.Literal("completed")], {
     description: "not-started: Not begun | in-progress: Currently working (multiple allowed for parallel work) | completed: Fully finished with no blockers",
   }),
 });
 
 export const ManageTodoListParams = Type.Object({
-  operation: StringEnum(["write", "read"] as const, {
+  operation: Type.Union([Type.Literal("write"), Type.Literal("read")], {
     description:
       "write: Replace entire todo list with new content. read: Retrieve current todo list. ALWAYS provide complete list when writing - partial updates not supported.",
   }),
