@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.6.0] - 2026-11-30 (tolmachov fork)
+
+### Added
+- `/todos hide` and `/todos show` control the compact widget without deleting tasks. Visibility is session-local, survives task updates/tree navigation, and resets on runtime restart.
+
+### Fixed
+- SDK hosts sharing one loaded extension between sessions no longer share task data, widget visibility or overlay guards. Writes update the calling session's widget directly, without relying on the most recent turn context.
+- Session shutdown releases its state and closes only its own overlay.
+
 ## [0.5.0] - 2026-11-30 (tolmachov fork)
 
 ### Added

@@ -55,8 +55,10 @@ export interface MockContext {
   overlays: Array<{ component: Component; options: any; close: () => void }>;
 }
 
+let nextSessionId = 0;
+
 /** Build a fake ExtensionContext backed by an optional session branch. */
-export function createMockContext(branch: unknown[] = []): MockContext {
+export function createMockContext(branch: unknown[] = [], sessionId = `session-${++nextSessionId}`): MockContext {
   const widgets = new Map<string, WidgetFactory | undefined>();
   const notifications: Array<{ message: string; level: string }> = [];
 
@@ -84,6 +86,7 @@ export function createMockContext(branch: unknown[] = []): MockContext {
       },
     },
     sessionManager: {
+      getSessionId: () => sessionId,
       getBranch: () => branch,
     },
   };

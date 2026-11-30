@@ -81,7 +81,10 @@ IMPORTANT: Mark todos completed as soon as they are done. Do not batch completio
 
 // --- Tool Factory ---
 
-export function createManageTodoListTool(state: TodoStateManager, onUpdate: () => void) {
+export function createManageTodoListTool(
+  stateFor: (ctx: ExtensionContext) => TodoStateManager,
+  onUpdate: (ctx: ExtensionContext) => void,
+) {
   return {
     name: "manage_todo_list",
     label: "Todo List",
@@ -93,8 +96,9 @@ export function createManageTodoListTool(state: TodoStateManager, onUpdate: () =
       params: ManageTodoListInput,
       _signal: AbortSignal | undefined,
       _onStreamUpdate: AgentToolUpdateCallback<TodoDetails | undefined> | undefined,
-      _ctx: ExtensionContext
+      ctx: ExtensionContext
     ) {
+      const state = stateFor(ctx);
       if (params.operation === "read") {
         const todos = state.read();
         return {
@@ -135,7 +139,7 @@ export function createManageTodoListTool(state: TodoStateManager, onUpdate: () =
       }
 
       state.write(todoList);
-      onUpdate();
+      onUpdate(ctx);
 
       const stats = state.getStats();
       const todos = state.read();

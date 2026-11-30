@@ -48,7 +48,7 @@ describe("extension wiring", () => {
     expect(s.command("todos")).toBeDefined();
     expect(s.command("todos").description).toMatch(/todo/i);
 
-    for (const event of ["session_start", "session_tree", "turn_start", "turn_end"]) {
+    for (const event of ["session_start", "session_tree", "session_shutdown", "turn_end"]) {
       expect(s.handlers.get(event)?.length).toBeGreaterThan(0);
     }
   });
@@ -446,36 +446,27 @@ describe("tool result rendering", () => {
 });
 
 describe("turn_end re-syncs the widget", () => {
-  it("renders in-memory state on turn_end even when the write could not draw it", async () => {
-    // Write before any context exists: the state is stored, but onTodoUpdate
-    // no-ops (no currentCtx yet), so the widget is NOT drawn by the write itself.
+  it("restores the session widget on turn_end if its UI was cleared", async () => {
     const s = setup();
     await write(s, todos(["completed", "completed", "not-started"]));
-    expect(renderWidget(s.widgets)).toBeUndefined();
-
-    // turn_end is the first moment the extension is handed a context — it must
-    // render the already-stored state. If the turn_end handler did nothing, the
-    // widget would stay undefined and this assertion would fail.
+    s.widgets.clear();
     await s.fire("turn_end", s.ctx);
     expect((renderWidget(s.widgets) as string[]).join("\n")).toContain("2/3 completed");
   });
 });
 
 describe("write without an active turn context", () => {
-  it("persists state without throwing when no context has been seen yet", async () => {
-    // No turn_start / session_start fired — currentCtx is undefined inside the
-    // extension, so onTodoUpdate must no-op rather than crash.
+  it("uses the execute context to store tasks and render without lifecycle events", async () => {
+    // SDK callers can execute a tool before turn_start: execute already has a context.
     const s = setup();
 
     const result = await write(s, todos(["not-started", "not-started", "not-started"]));
     expect(result.isError).toBeFalsy();
     expect(result.details.todos).toHaveLength(3);
 
-    // State persisted even though no widget could be drawn yet.
     const parsed = JSON.parse(textOf(await read(s)));
     expect(parsed).toHaveLength(3);
-    // The widget was never set because there was no context to draw into.
-    expect(renderWidget(s.widgets)).toBeUndefined();
+    expect(renderWidget(s.widgets)?.join("\n")).toContain("Task 1");
   });
 });
 

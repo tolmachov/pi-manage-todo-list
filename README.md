@@ -13,7 +13,8 @@ The original widget rendered every task, including completed history, without a 
 - Completed tasks only appear in the full-list overlay; the compact header still counts them.
 - If more unfinished tasks exist than fit, shows the remaining count.
 - A clickable **Open full list** button opens a centered, height-bounded overlay with all tasks, statuses and descriptions.
-- **`/todos`** opens the same overlay using the keyboard.
+- **`/todos`** opens the same overlay using the keyboard, even when the compact widget is hidden.
+- **`/todos hide`** and **`/todos show`** hide/restore the compact widget without deleting tasks.
 - Scroll with **↑/↓, PgUp/PgDn, Home/End**, or the mouse wheel. Close with **Esc** or the **Close** button.
 - All-completed lists show only the summary and full-list button. Empty lists remove the widget.
 - The tool name/schema and session persistence are unchanged: existing saved tasks still load.
@@ -68,10 +69,16 @@ The agent uses `manage_todo_list` with `read` or `write`. Writes replace the com
 
 | Command | Action |
 |---------|--------|
-| `/todos` | Open the full task list |
-| `/todos clear` | Clear the current in-memory list |
+| `/todos` | Open the full task list, including when the widget is hidden |
+| `/todos hide` | Hide the compact widget without deleting tasks |
+| `/todos show` | Show the compact widget with the latest tasks |
+| `/todos clear` | Clear the current session's in-memory list |
 
-State is stored in tool-result details and reconstructed on startup/reload/resume/fork/tree navigation, just as upstream. `/todos clear` does not append a persisted tool result; use a tool write with an empty list to persist a cleared list across reloads.
+Tasks, widget visibility and open-overlay guards are isolated by session ID, including SDK hosts sharing one loaded extension between concurrent sessions. State is released and that session's overlay is closed on session shutdown.
+
+Hiding is session-local and remains in effect across task writes and tree navigation. `hide` and `show` are idempotent. Visibility resets to shown when the session runtime restarts (including `/reload`); hiding an empty list also hides future tasks until `show`. The full-list overlay remains available through `/todos`.
+
+Task data is stored in tool-result details and reconstructed on startup/reload/resume/fork/tree navigation, just as upstream. `/todos clear` does not append a persisted tool result; use a tool write with an empty list to persist a cleared list across reloads.
 
 ## Development
 
@@ -83,6 +90,6 @@ npm test
 npm run build
 ```
 
-Tests cover the real extension's tool/command/session surface, compact-widget filtering and clicks, settings storage, and the full-list overlay. A native fullscreen renderer test verifies keyboard/mouse dispatch, resize, and focus restoration.
+Tests cover the real extension's tool/command/session surface, shared-instance session isolation, hide/show behavior, compact-widget filtering and clicks, settings storage, and the full-list overlay. A native fullscreen renderer test verifies keyboard/mouse dispatch, resize, and focus restoration.
 
 See [CHANGELOG.md](CHANGELOG.md) for version history. Historical upstream media remains under `media/`.
